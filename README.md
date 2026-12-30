@@ -1,0 +1,34 @@
+# ForgeFit
+
+A clean Persian (RTL) Android workout app. First run builds a profile
+(name, age, sex, height, weight, activity, experience, goal, days/week,
+session length, equipment), then generates a weekly plan from it:
+full-body / upper-lower / push-pull-legs splits by days per week,
+sets/reps/rest by goal (muscle, fat loss, strength, endurance,
+mobility), warmup/cooldown and cardio finishers. BMI, BMR
+(Mifflin-St Jeor), TDEE, goal calories and protein target are shown
+on the home tab.
+
+- 89 exercises with Persian instructions, search and category filter.
+- Exercise photos are the two real start/end frames from
+  [free-exercise-db](https://github.com/yuhonas/free-exercise-db)
+  (Unlicense dataset), loaded from its GitHub raw CDN and crossfaded
+  as a frame animation. Images are not bundled in the APK.
+- Guided session: set check-off, rest timer, progress, history and
+  streak stored locally. No account, no cloud.
+- Only permission: INTERNET (for the photos). ARM64 only.
+
+Not medical advice; stop if something hurts.
+
+## Build
+
+Push to GitHub and run the `debug-apk` workflow, or locally:
+`./gradlew :app:assembleDebug` (JDK 21).
+
+## فارسی
+
+اپ تمرین ورزشی فارسی و راست‌چین. اول پروفایل می‌گیرد و بر اساس هدف
+(عضله‌سازی، چربی‌سوزی، قدرت، استقامت، انعطاف) برنامه‌ی هفتگی می‌سازد.
+۸۹ حرکت با آموزش فارسی و عکس؛ انیمیشن از دو عکس واقعی شروع/پایان حرکت
+از free-exercise-db ساخته می‌شود. جلسه‌ی تمرین هدایت‌شده با تیک ست،
+تایمر استراحت و تاریخچه‌ی محلی دارد. فقط مجوز اینترنت برای عکس‌ها.
