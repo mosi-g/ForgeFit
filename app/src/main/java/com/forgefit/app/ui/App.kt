@@ -389,6 +389,7 @@ private fun StatCard(label: String, value: String, modifier: Modifier = Modifier
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PlanTab(
     days: List<WorkoutDay>,
@@ -551,6 +552,7 @@ private fun LibraryTab(onExercise: (Exercise) -> Unit) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ExerciseDetailDialog(exercise: Exercise, onClose: () -> Unit) {
     Dialog(onDismissRequest = onClose) {
