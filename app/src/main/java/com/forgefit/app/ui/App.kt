@@ -1,5 +1,8 @@
 package com.forgefit.app.ui
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,14 +14,23 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -30,6 +42,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -43,6 +58,7 @@ import com.forgefit.app.domain.Metrics
 import com.forgefit.app.domain.PlanGenerator
 import com.forgefit.app.domain.Profile
 import com.forgefit.app.domain.WorkoutDay
+import java.time.DayOfWeek
 import java.time.LocalDate
 
 private enum class Tab(val fa: String, val icon: String) {
@@ -62,10 +78,27 @@ fun ForgeFitApp() {
     val p = profile
     if (p == null) {
         Column(Modifier.fillMaxSize()) {
-            Column(Modifier.padding(20.dp)) {
-                Text("ForgeFit", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(20.dp)
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(
+                        Brush.linearGradient(
+                            listOf(
+                                MaterialTheme.colorScheme.primaryContainer,
+                                MaterialTheme.colorScheme.surface,
+                            ),
+                        ),
+                    )
+                    .padding(22.dp),
+            ) {
+                Text("🏋 ForgeFit", style = MaterialTheme.typography.headlineLarge,
+                    fontWeight = FontWeight.ExtraBold)
+                Spacer(Modifier.height(6.dp))
                 Text(
                     "چند سؤال کوتاه، بعد برنامه‌ی تمرینی مخصوص خودت ساخته می‌شود.",
+                    style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -99,13 +132,23 @@ fun ForgeFitApp() {
 
     Scaffold(
         bottomBar = {
-            NavigationBar {
+            NavigationBar(
+                containerColor = MaterialTheme.colorScheme.surface,
+                tonalElevation = 0.dp,
+            ) {
                 Tab.entries.forEach { t ->
                     NavigationBarItem(
                         selected = tab == t,
                         onClick = { tab = t },
                         icon = { Text(t.icon) },
-                        label = { Text(t.fa) },
+                        label = { Text(t.fa, fontWeight = FontWeight.Bold) },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            selectedTextColor = MaterialTheme.colorScheme.primary,
+                            indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        ),
                     )
                 }
             }
@@ -155,18 +198,41 @@ private fun HomeTab(
         while (d.toString() in dates) { s++; d = d.minusDays(1) }
         s
     }
+    val weekDone = remember(history) {
+        val todayDate = LocalDate.now()
+        val saturday = todayDate.minusDays(((todayDate.dayOfWeek.value + 1) % 7).toLong())
+        history.count { h ->
+            runCatching { LocalDate.parse(h.dateIso) }.getOrNull()
+                ?.let { !it.isBefore(saturday) && !it.isAfter(todayDate) } == true
+        }
+    }
     LazyColumn(
-        Modifier.fillMaxSize().padding(20.dp),
+        Modifier.fillMaxSize().padding(horizontal = 20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
+            Spacer(Modifier.height(14.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        if (p.name.isBlank()) "سلام! 👋" else "سلام ${p.name}! 👋",
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                    Text(
+                        "هدف: ${p.goal.fa} • ${faNum(p.daysPerWeek)} روز در هفته",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                ProgressRing(
+                    fraction = if (p.daysPerWeek == 0) 0f
+                        else weekDone.toFloat() / p.daysPerWeek,
+                    label = "${faNum(weekDone)}/${faNum(p.daysPerWeek)}",
+                )
+            }
             Text(
-                if (p.name.isBlank()) "سلام! 👋" else "سلام ${p.name}! 👋",
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-            )
-            Text(
-                "هدف: ${p.goal.fa} • ${faNum(p.daysPerWeek)} روز در هفته",
+                "پیشرفت این هفته",
+                style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -178,10 +244,19 @@ private fun HomeTab(
             }
         }
         item {
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("بدن تو", fontWeight = FontWeight.Bold)
-                    Text("BMI: ${faNum(String.format("%.1f", bmi).toDouble())} (${Metrics.bmiLabel(bmi)})")
+            Card(
+                Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(22.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            ) {
+                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("بدن تو", style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+                        Chip("BMI ${faNum(String.format("%.1f", bmi).toDouble())}", accent = true)
+                        Spacer(Modifier.width(6.dp))
+                        Chip(Metrics.bmiLabel(bmi))
+                    }
                     Text("سوخت روزانه تقریبی (TDEE): ${faNum(Metrics.tdee(p).toInt())} کالری")
                     Text("پروتئین روزانه پیشنهادی: ${faNum(Metrics.proteinGrams(p))} گرم")
                     Text(
@@ -195,24 +270,62 @@ private fun HomeTab(
         item { SectionTitle("تمرین امروز") }
         if (today.restDay) {
             item {
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp)) {
-                        Text("امروز استراحت است 🌿", fontWeight = FontWeight.Bold)
-                        Text(today.focus)
+                Card(
+                    Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(26.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    ),
+                ) {
+                    Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("امروز استراحت است 🌿",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer)
+                        Text(today.focus,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer)
                     }
                 }
             }
         } else {
             item {
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(today.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                        Text(today.focus, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("گرم کردن: " + today.warmup.joinToString(" • "), style = MaterialTheme.typography.bodySmall)
-                        today.finisher?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-                        Button(onClick = onStart, modifier = Modifier.fillMaxWidth().height(50.dp)) {
-                            Text("شروع تمرین امروز ▶", fontWeight = FontWeight.Bold)
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(28.dp))
+                        .background(
+                            Brush.linearGradient(
+                                listOf(
+                                    MaterialTheme.colorScheme.primaryContainer,
+                                    MaterialTheme.colorScheme.surface,
+                                ),
+                            ),
+                        )
+                        .padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Chip("تمرین امروز", accent = true)
+                    Text(today.title, style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.ExtraBold)
+                    Text(today.focus, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(today.items) { item ->
+                            AnimatedExerciseImage(
+                                item.exercise,
+                                Modifier.size(74.dp).clickable { onExercise(item.exercise) },
+                                animate = false,
+                            )
                         }
+                    }
+                    Text("گرم کردن: " + today.warmup.joinToString(" • "),
+                        style = MaterialTheme.typography.bodySmall)
+                    today.finisher?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                    Button(
+                        onClick = onStart,
+                        modifier = Modifier.fillMaxWidth().height(54.dp),
+                        shape = RoundedCornerShape(18.dp),
+                    ) {
+                        Text("شروع تمرین امروز ▶", fontWeight = FontWeight.ExtraBold)
                     }
                 }
             }
@@ -226,11 +339,27 @@ private fun HomeTab(
         if (history.isNotEmpty()) {
             item { SectionTitle("آخرین تمرین‌ها") }
             items(history.takeLast(5).reversed()) { h ->
-                Card(Modifier.fillMaxWidth()) {
-                    Text(
-                        "${h.title} — ${faNum(h.exercisesDone)} حرکت، ${faNum(h.setsDone)} ست، ${faNum(h.minutes)} دقیقه (${h.dateIso})",
+                Card(
+                    Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                ) {
+                    Row(
                         Modifier.padding(14.dp),
-                    )
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("✓", color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.ExtraBold)
+                        Spacer(Modifier.width(10.dp))
+                        Column {
+                            Text(h.title, fontWeight = FontWeight.Bold)
+                            Text(
+                                "${faNum(h.exercisesDone)} حرکت، ${faNum(h.setsDone)} ست، ${faNum(h.minutes)} دقیقه",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -240,11 +369,22 @@ private fun HomeTab(
 
 @Composable
 private fun StatCard(label: String, value: String, modifier: Modifier = Modifier) {
-    Card(modifier) {
-        Column(Modifier.padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
+    Card(
+        modifier,
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Column(
+            Modifier.padding(vertical = 16.dp, horizontal = 8.dp).fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            Text(value, style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.ExtraBold,
                 color = MaterialTheme.colorScheme.primary)
-            Text(label, style = MaterialTheme.typography.labelSmall)
+            Text(label, style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -257,39 +397,80 @@ private fun PlanTab(
     onExercise: (Exercise) -> Unit,
 ) {
     LazyColumn(
-        Modifier.fillMaxSize().padding(20.dp),
+        Modifier.fillMaxSize().padding(horizontal = 20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            Text("برنامه‌ی هفته", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(14.dp))
+            Text("برنامه‌ی هفته", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold)
             Text("بر اساس پروفایل و هدفت ساخته شده؛ با تغییر پروفایل تازه می‌شود.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         days.forEachIndexed { i, day ->
             item {
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                val isToday = i == todayIdx
+                Card(
+                    Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(24.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = if (isToday)
+                            MaterialTheme.colorScheme.primaryContainer
+                        else MaterialTheme.colorScheme.surface,
+                    ),
+                    border = BorderStroke(
+                        if (isToday) 1.5.dp else 1.dp,
+                        if (isToday) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.outlineVariant,
+                    ),
+                ) {
+                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                "${PlanGenerator.weekdayFa[i]} — ${day.title}",
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.weight(1f),
-                            )
-                            if (i == todayIdx) Chip("امروز")
+                            Column(Modifier.weight(1f)) {
+                                Text(PlanGenerator.weekdayFa[i],
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(day.title, style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.ExtraBold)
+                            }
+                            if (isToday) Chip("امروز", accent = true)
+                            else if (day.restDay) Chip("استراحت 🌿")
                         }
                         Text(day.focus, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.bodySmall)
                         if (!day.restDay) {
+                            val muscles = day.items.map { it.exercise.category.fa }.distinct()
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                muscles.forEach { Chip(it) }
+                                Chip("حدود ${faNum(day.items.sumOf { it.sets } * 3)} دقیقه", accent = true)
+                            }
                             day.items.forEach { item ->
-                                Text(
-                                    "• ${item.exercise.nameFa}: ${faNum(item.sets)}×${item.reps}",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                )
+                                Row(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .clickable { onExercise(item.exercise) }
+                                        .padding(vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    AnimatedExerciseImage(item.exercise,
+                                        Modifier.size(46.dp), animate = false)
+                                    Spacer(Modifier.width(10.dp))
+                                    Text(item.exercise.nameFa, fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.weight(1f))
+                                    Text("${faNum(item.sets)}×${item.reps}",
+                                        color = MaterialTheme.colorScheme.primary,
+                                        fontWeight = FontWeight.ExtraBold)
+                                }
                             }
                             day.finisher?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-                            OutlinedButton(onClick = { onStart(day) }, modifier = Modifier.fillMaxWidth()) {
-                                Text("شروع این تمرین")
-                            }
+                            Button(
+                                onClick = { onStart(day) },
+                                modifier = Modifier.fillMaxWidth().height(50.dp),
+                                shape = RoundedCornerShape(16.dp),
+                            ) { Text("شروع این تمرین", fontWeight = FontWeight.ExtraBold) }
                         }
                     }
                 }
@@ -310,19 +491,21 @@ private fun LibraryTab(onExercise: (Exercise) -> Unit) {
                 e.muscleFa.contains(query))
     }
     LazyColumn(
-        Modifier.fillMaxSize().padding(20.dp),
+        Modifier.fillMaxSize().padding(horizontal = 20.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item {
-            Text("کتابخانه حرکات", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(14.dp))
+            Text("کتابخانه حرکات", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold)
             Text("${faNum(ExerciseCatalog.all.size)} حرکت با عکس و آموزش",
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(10.dp))
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
-                label = { Text("جستجو: سینه، اسکوات، Bench…") },
+                label = { Text("🔍 جستجو: سینه، اسکوات، Bench…") },
                 singleLine = true,
+                shape = RoundedCornerShape(18.dp),
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(8.dp))
@@ -330,6 +513,27 @@ private fun LibraryTab(onExercise: (Exercise) -> Unit) {
                 FilterChip(category == null, { category = null }, { Text("همه") })
                 Category.entries.forEach { c ->
                     FilterChip(category == c, { category = c }, { Text(c.fa) })
+                }
+            }
+        }
+        if (list.isEmpty()) {
+            item {
+                Card(
+                    Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(22.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                ) {
+                    Column(
+                        Modifier.padding(26.dp).fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text("🔎", style = MaterialTheme.typography.headlineMedium)
+                        Text("حرکتی پیدا نشد", fontWeight = FontWeight.ExtraBold)
+                        Text("جستجو یا دسته‌ی دیگری را امتحان کن.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall)
+                    }
                 }
             }
         }
@@ -350,25 +554,52 @@ private fun LibraryTab(onExercise: (Exercise) -> Unit) {
 @Composable
 private fun ExerciseDetailDialog(exercise: Exercise, onClose: () -> Unit) {
     Dialog(onDismissRequest = onClose) {
-        Card(Modifier.fillMaxWidth()) {
+        Card(
+            Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(28.dp),
+        ) {
             Column(
-                Modifier.padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                Modifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                AnimatedExerciseImage(exercise, Modifier.fillMaxWidth().height(240.dp))
-                Text(exercise.nameFa, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                AnimatedExerciseImage(exercise, Modifier.fillMaxWidth().height(300.dp))
+                Text(exercise.nameFa, style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.ExtraBold)
                 Text(exercise.nameEn, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Chip(exercise.category.fa); Chip(exercise.muscleFa); Chip(exercise.level.fa)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Chip(exercise.category.fa, accent = true)
+                    Chip(exercise.muscleFa)
+                    Chip(exercise.level.fa)
                 }
-                exercise.steps.forEachIndexed { i, s -> Text("${faNum(i + 1)}. $s") }
-                Text("💡 ${exercise.tip}", style = MaterialTheme.typography.bodySmall)
+                SectionTitle("آموزش حرکت")
+                exercise.steps.forEachIndexed { i, s -> StepRow(i + 1, s) }
+                Card(
+                    Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    ),
+                ) {
+                    Text("💡 ${exercise.tip}",
+                        Modifier.padding(14.dp),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer)
+                }
                 Text(
                     "انیمیشن از دو عکس واقعی شروع/پایان حرکت ساخته شده (برای توقف لمس کن). تصاویر: free-exercise-db",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Button(onClick = onClose, modifier = Modifier.fillMaxWidth()) { Text("بستن") }
+                Button(
+                    onClick = onClose,
+                    modifier = Modifier.fillMaxWidth().height(50.dp),
+                    shape = RoundedCornerShape(16.dp),
+                ) { Text("بستن", fontWeight = FontWeight.ExtraBold) }
             }
         }
     }

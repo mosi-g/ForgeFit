@@ -1,6 +1,10 @@
 package com.forgefit.app.ui
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -8,11 +12,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -26,6 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.forgefit.app.domain.WorkoutDay
@@ -44,6 +53,7 @@ fun SessionScreen(
     var index by remember { mutableIntStateOf(0) }
     var checked by remember { mutableStateOf<Map<Int, Set<Int>>>(emptyMap()) }
     var restLeft by remember { mutableIntStateOf(0) }
+    var restTotal by remember { mutableIntStateOf(1) }
     var elapsedSec by remember { mutableIntStateOf(0) }
     var finished by remember { mutableStateOf(false) }
 
@@ -78,43 +88,89 @@ fun SessionScreen(
             }
             OutlinedButton(onClick = onExit) { Text("خروج") }
         }
-        LinearProgressIndicator(
-            progress = { if (totalSets == 0) 0f else doneSets.toFloat() / totalSets },
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Text("ست‌های انجام‌شده: ${faNum(doneSets)} از ${faNum(totalSets)}")
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            ProgressRing(
+                fraction = if (totalSets == 0) 0f else doneSets.toFloat() / totalSets,
+                label = "${faNum(doneSets)}/${faNum(totalSets)}",
+                size = 72.dp,
+            )
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text("پیشرفت جلسه", style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.ExtraBold)
+                Text("ست‌های انجام‌شده: ${faNum(doneSets)} از ${faNum(totalSets)}",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(6.dp))
+                LinearProgressIndicator(
+                    progress = { if (totalSets == 0) 0f else doneSets.toFloat() / totalSets },
+                    modifier = Modifier.fillMaxWidth().height(8.dp)
+                        .clip(RoundedCornerShape(4.dp)),
+                )
+            }
+        }
 
         if (finished) {
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("🎉 تمرین تمام شد!", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Card(
+                Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(26.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                ),
+            ) {
+                Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("🎉 تمرین تمام شد!", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
                     Text("${faNum(exercisesDone)} حرکت، ${faNum(doneSets)} ست، ${faNum(elapsedSec / 60)} دقیقه")
                     day.finisher?.let { Text(it) }
                     Text("سرد کردن: " + day.cooldown.joinToString(" • "))
                     Button(
                         onClick = { onFinish(exercisesDone, doneSets, maxOf(1, elapsedSec / 60)) },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) { Text("ثبت و برگشت به خانه") }
+                        modifier = Modifier.fillMaxWidth().height(54.dp),
+                        shape = RoundedCornerShape(18.dp),
+                    ) { Text("ثبت و برگشت به خانه", fontWeight = FontWeight.ExtraBold) }
                 }
             }
             return@Column
         }
 
         if (restLeft > 0) {
-            Card(Modifier.fillMaxWidth()) {
+            Card(
+                Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(26.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                ),
+            ) {
                 Row(
-                    Modifier.padding(16.dp),
+                    Modifier.padding(18.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        "استراحت: ${faNum(restLeft)} ثانیه",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.weight(1f),
-                    )
-                    OutlinedButton(onClick = { restLeft += 15 }) { Text("+۱۵") }
-                    Spacer(Modifier.padding(4.dp))
-                    Button(onClick = { restLeft = 0 }) { Text("رد کن") }
+                    Box(Modifier.size(92.dp), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(
+                            progress = {
+                                if (restTotal <= 0) 0f
+                                else restLeft.toFloat() / restTotal
+                            },
+                            modifier = Modifier.size(92.dp),
+                            strokeWidth = 8.dp,
+                            color = MaterialTheme.colorScheme.primary,
+                            trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                        )
+                        Text(faNum(restLeft),
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.ExtraBold)
+                    }
+                    Spacer(Modifier.width(16.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("استراحت کن 🌿", style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.ExtraBold)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = {
+                                restLeft += 15
+                                restTotal += 15
+                            }) { Text("+۱۵ ثانیه") }
+                            Button(onClick = { restLeft = 0 }) { Text("رد کن") }
+                        }
+                    }
                 }
             }
         }
@@ -125,30 +181,85 @@ fun SessionScreen(
                 "حرکت ${faNum(index + 1)} از ${faNum(day.items.size)}",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            AnimatedExerciseImage(item.exercise, Modifier.fillMaxWidth().height(260.dp))
-            Text(item.exercise.nameFa, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            AnimatedExerciseImage(item.exercise, Modifier.fillMaxWidth().height(300.dp))
+            Text(item.exercise.nameFa, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
             Text(
                 "${faNum(item.sets)} ست × ${item.reps} تکرار • استراحت ${faNum(item.restSec)} ثانیه",
                 color = MaterialTheme.colorScheme.primary,
                 fontWeight = FontWeight.SemiBold,
             )
-            item.exercise.steps.forEachIndexed { i, s ->
-                Text("${faNum(i + 1)}. $s", style = MaterialTheme.typography.bodyMedium)
+            item.exercise.steps.forEachIndexed { i, s -> StepRow(i + 1, s) }
+            Card(
+                Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                ),
+            ) {
+                Text("💡 ${item.exercise.tip}", Modifier.padding(14.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer)
             }
-            Text("💡 ${item.exercise.tip}", style = MaterialTheme.typography.bodySmall)
 
             for (set in 0 until item.sets) {
                 val isChecked = checked[index]?.contains(set) == true
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(
-                        checked = isChecked,
-                        onCheckedChange = { on ->
-                            val cur = checked[index] ?: emptySet()
-                            checked = checked + (index to if (on) cur + set else cur - set)
-                            if (on) restLeft = item.restSec
-                        },
-                    )
-                    Text("ست ${faNum(set + 1)} — ${item.reps} تکرار")
+                Card(
+                    onClick = {
+                        val cur = checked[index] ?: emptySet()
+                        checked = checked + (index to if (!isChecked) cur + set else cur - set)
+                        if (!isChecked) {
+                            restLeft = item.restSec
+                            restTotal = item.restSec
+                        }
+                    },
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = if (isChecked)
+                            MaterialTheme.colorScheme.primaryContainer
+                        else MaterialTheme.colorScheme.surface,
+                    ),
+                    border = BorderStroke(
+                        1.dp,
+                        if (isChecked) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.outlineVariant,
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            Modifier
+                                .size(34.dp)
+                                .background(
+                                    if (isChecked) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.surfaceVariant,
+                                    RoundedCornerShape(12.dp),
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                if (isChecked) "✓" else faNum(set + 1),
+                                fontWeight = FontWeight.ExtraBold,
+                                color = if (isChecked)
+                                    MaterialTheme.colorScheme.onPrimary
+                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Text(
+                            "ست ${faNum(set + 1)} — ${item.reps} تکرار",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            if (isChecked) "انجام شد" else "برای ثبت لمس کن",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
 
@@ -156,12 +267,21 @@ fun SessionScreen(
                 OutlinedButton(
                     onClick = { if (index > 0) index-- },
                     enabled = index > 0,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).height(52.dp),
+                    shape = RoundedCornerShape(16.dp),
                 ) { Text("قبلی") }
                 if (index < day.items.lastIndex) {
-                    Button(onClick = { index++ }, modifier = Modifier.weight(1f)) { Text("حرکت بعدی") }
+                    Button(onClick = { index++ },
+                        modifier = Modifier.weight(1f).height(52.dp),
+                        shape = RoundedCornerShape(16.dp)) {
+                        Text("حرکت بعدی", fontWeight = FontWeight.ExtraBold)
+                    }
                 } else {
-                    Button(onClick = { finished = true }, modifier = Modifier.weight(1f)) { Text("پایان تمرین") }
+                    Button(onClick = { finished = true },
+                        modifier = Modifier.weight(1f).height(52.dp),
+                        shape = RoundedCornerShape(16.dp)) {
+                        Text("پایان تمرین 🎉", fontWeight = FontWeight.ExtraBold)
+                    }
                 }
             }
         }

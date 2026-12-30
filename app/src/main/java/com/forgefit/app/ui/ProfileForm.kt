@@ -1,6 +1,11 @@
 package com.forgefit.app.ui
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -8,10 +13,16 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -22,7 +33,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -30,6 +44,7 @@ import com.forgefit.app.domain.ActivityLevel
 import com.forgefit.app.domain.Equipment
 import com.forgefit.app.domain.Experience
 import com.forgefit.app.domain.Goal
+import com.forgefit.app.domain.Metrics
 import com.forgefit.app.domain.Profile
 import com.forgefit.app.domain.Sex
 import kotlin.math.roundToInt
@@ -47,14 +62,17 @@ fun ProfileForm(
     Column(
         Modifier
             .verticalScroll(rememberScrollState())
-            .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+            .padding(horizontal = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        Spacer(Modifier.height(4.dp))
+        GroupCard("مشخصات تو") {
         OutlinedTextField(
             value = p.name,
             onValueChange = { p = p.copy(name = it) },
             label = { Text("اسمت چیه؟") },
             singleLine = true,
+            shape = RoundedCornerShape(16.dp),
             modifier = Modifier.fillMaxWidth(),
         )
 
@@ -81,8 +99,12 @@ fun ProfileForm(
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
         )
+        BmiGauge(Metrics.bmi(p.weightKg, p.heightCm))
+        }
 
+        GroupCard("هدف و برنامه") {
         SectionTitle("سطح فعالیت روزانه")
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ActivityLevel.entries.forEach { a ->
@@ -114,6 +136,8 @@ fun ProfileForm(
             p = p.copy(sessionMinutes = (it.roundToInt() / 10) * 10)
         }
 
+        }
+        GroupCard("امکانات و محدودیت") {
         SectionTitle("امکانات تمرین")
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Equipment.entries.forEach { e ->
@@ -126,6 +150,7 @@ fun ProfileForm(
             onValueChange = { p = p.copy(limitations = it) },
             label = { Text("محدودیت یا آسیب (اختیاری)") },
             placeholder = { Text("مثلاً زانوی چپ حساس است") },
+            shape = RoundedCornerShape(16.dp),
             modifier = Modifier.fillMaxWidth(),
         )
         if (p.limitations.isNotBlank()) {
@@ -136,14 +161,16 @@ fun ProfileForm(
             )
         }
 
-        Spacer(Modifier.height(6.dp))
+        }
+        Spacer(Modifier.height(2.dp))
         Button(
             onClick = { onSubmit(p.copy(name = p.name.trim())) },
             modifier = Modifier
                 .fillMaxWidth()
-                .height(52.dp),
+                .height(56.dp),
+            shape = RoundedCornerShape(18.dp),
         ) {
-            Text(submitLabel, fontWeight = FontWeight.Bold)
+            Text(submitLabel, fontWeight = FontWeight.ExtraBold)
         }
         Text(
             "این اپ جایگزین پزشک نیست. اگر درد تیز حس کردی تمرین را قطع کن.",
@@ -166,5 +193,76 @@ private fun SliderRow(
     Column {
         Text("$label: $value", fontWeight = FontWeight.SemiBold)
         Slider(value = current, onValueChange = onChange, valueRange = range, steps = steps)
+    }
+}
+
+@Composable
+private fun GroupCard(title: String, content: @Composable () -> Unit) {
+    Card(
+        Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Column(
+            Modifier.padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(title, style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.ExtraBold)
+            content()
+        }
+    }
+}
+
+/** BMI bar: under / normal / over / obese segments with a marker. */
+@Composable
+private fun BmiGauge(bmi: Double) {
+    val segments = listOf(
+        0.18f to Color(0xFF38BDF8),
+        0.34f to Accent,
+        0.24f to Color(0xFFFBBF24),
+        0.24f to Color(0xFFF87171),
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("شاخص توده بدنی (BMI)", fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f))
+            Chip("${faNum(String.format("%.1f", bmi).toDouble())} • ${Metrics.bmiLabel(bmi)}",
+                accent = true)
+        }
+        BoxWithConstraints(Modifier.fillMaxWidth().height(18.dp)) {
+            Row(
+                Modifier.fillMaxWidth().height(10.dp)
+                    .clip(RoundedCornerShape(5.dp))
+                    .align(Alignment.Center),
+            ) {
+                segments.forEach { (weight, color) ->
+                    Box(Modifier.weight(weight).height(10.dp).background(color))
+                }
+            }
+            // Map BMI 14..40 onto the bar.
+            val fraction = ((bmi - 14.0) / 26.0).toFloat().coerceIn(0f, 1f)
+            Box(
+                Modifier
+                    .offset(x = maxWidth * fraction - 7.dp)
+                    .size(14.dp)
+                    .background(MaterialTheme.colorScheme.onSurface, RoundedCornerShape(7.dp))
+                    .align(Alignment.CenterStart),
+            )
+        }
+        Row(Modifier.fillMaxWidth()) {
+            Text("کم‌وزن", style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f))
+            Text("طبیعی", style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f))
+            Text("اضافه‌وزن", style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f))
+            Text("چاقی", style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }

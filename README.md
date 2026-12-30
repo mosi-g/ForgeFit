@@ -16,7 +16,10 @@ on the home tab.
   as a frame animation. Images are not bundled in the APK.
 - Guided session: set check-off, rest timer, progress, history and
   streak stored locally. No account, no cloud.
-- Only permission: INTERNET (for the photos). ARM64 only.
+- Only permission: INTERNET (for the photos).
+- Builds for arm64-v8a, armeabi-v7a, x86, x86_64 and universal
+  (no native code, so every APK genuinely runs); the workflow
+  uploads all five.
 
 Not medical advice; stop if something hurts.
 

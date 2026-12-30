@@ -23,12 +23,20 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Unit tests
         run: ./gradlew :app:testDebugUnitTest
-      - name: Build debug APK (arm64)
+      - name: Build debug APKs (arm64, armv7, x86, x86_64, universal)
         run: ./gradlew :app:assembleDebug
-      - name: Name it for people
-        run: cp app/build/outputs/apk/debug/app-arm64-v8a-debug.apk "ForgeFit-debug-arm64-v8a.apk"
+      - name: Name them for people
+        run: |
+          set -e
+          cd app/build/outputs/apk/debug
+          ls -lh *.apk
+          cp app-arm64-v8a-debug.apk   "$GITHUB_WORKSPACE/ForgeFit-debug-arm64-v8a.apk"
+          cp app-armeabi-v7a-debug.apk "$GITHUB_WORKSPACE/ForgeFit-debug-armeabi-v7a.apk"
+          cp app-x86-debug.apk         "$GITHUB_WORKSPACE/ForgeFit-debug-x86.apk"
+          cp app-x86_64-debug.apk      "$GITHUB_WORKSPACE/ForgeFit-debug-x86_64.apk"
+          cp app-universal-debug.apk   "$GITHUB_WORKSPACE/ForgeFit-debug-universal.apk"
       - uses: actions/upload-artifact@v4
         with:
-          name: ForgeFit-debug-arm64
-          path: ForgeFit-debug-arm64-v8a.apk
+          name: ForgeFit-debug-all-arch
+          path: ForgeFit-debug-*.apk
           retention-days: 14
