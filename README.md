@@ -2,7 +2,11 @@
 
 A clean Persian (RTL) Android workout app. First run builds a profile
 (name, age, sex, height, weight, activity, experience, goal, days/week,
-session length, equipment), then generates a weekly plan from it:
+session length, equipment), then generates a weekly plan from it.
+Equipment is honest: full gym, dumbbells at home, bodyweight with
+a bar/chair/bench, or **home with no equipment at all** — that mode
+only uses the 19 floor exercises (no bar, chair, bench, wall or
+rope) and its warmup/finisher text never names gear you lack:
 full-body / upper-lower / push-pull-legs splits by days per week,
 sets/reps/rest by goal (muscle, fat loss, strength, endurance,
 mobility), warmup/cooldown and cardio finishers. BMI, BMR
@@ -32,6 +36,9 @@ Push to GitHub and run the `debug-apk` workflow, or locally:
 
 اپ تمرین ورزشی فارسی و راست‌چین. اول پروفایل می‌گیرد و بر اساس هدف
 (عضله‌سازی، چربی‌سوزی، قدرت، استقامت، انعطاف) برنامه‌ی هفتگی می‌سازد.
+امکانات چهار حالت دارد: باشگاه کامل، دمبل در خانه، وزن بدن
+(میله/صندلی) و خانه بدون امکانات — حالت آخر فقط با ۱۹ حرکت روی زمین
+و بدون هیچ وسیله‌ای برنامه می‌سازد.
 ۸۹ حرکت با آموزش فارسی و عکس؛ انیمیشن از دو عکس واقعی شروع/پایان حرکت
 از free-exercise-db ساخته می‌شود. جلسه‌ی تمرین هدایت‌شده با تیک ست،
 تایمر استراحت و تاریخچه‌ی محلی دارد. فقط مجوز اینترنت برای عکس‌ها.

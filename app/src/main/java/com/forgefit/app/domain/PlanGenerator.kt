@@ -32,7 +32,9 @@ object PlanGenerator {
         val equipOk = when (p.equipment) {
             Equipment.GYM -> true
             Equipment.DUMBBELL -> e.equip != EquipNeed.GYM
-            Equipment.BODYWEIGHT -> e.equip == EquipNeed.BODY
+            Equipment.BODYWEIGHT -> e.equip == EquipNeed.FLOOR || e.equip == EquipNeed.BODY
+            // Truly nothing: floor only, no bar/chair/bench/wall/rope.
+            Equipment.HOME_NONE -> e.equip == EquipNeed.FLOOR
         }
         if (!equipOk) return false
         // Beginners skip advanced-only movements.
@@ -40,8 +42,21 @@ object PlanGenerator {
         return true
     }
 
+    /** Fallback order when a split's own categories cannot fill a day
+     * (e.g. HOME_NONE has no floor back/shoulders/arms exercise):
+     * big floor-friendly work first, stretches last. */
+    private val fallbackCats = listOf(
+        Category.LEGS, Category.GLUTES, Category.CHEST, Category.CORE,
+        Category.CARDIO, Category.FULL_BODY, Category.BACK,
+        Category.SHOULDERS, Category.ARMS, Category.MOBILITY,
+    )
+
     /** Picks [count] exercises from categories in order, compounds first,
-     * rotating by [seed] so repeated days differ. */
+     * rotating by [seed] so repeated days differ. If those categories
+     * hold fewer than [count] usable exercises (empty pool included),
+     * the day is filled from the other usable categories so it never
+     * comes out empty or near-empty; the equipment filter still
+     * applies to every fallback pick. */
     private fun pick(
         catalog: List<Exercise>,
         p: Profile,
@@ -49,17 +64,44 @@ object PlanGenerator {
         count: Int,
         seed: Int,
     ): List<PlannedExercise> {
-        val pool = catalog.filter { it.category in cats && usable(it, p) }
-            .sortedWith(compareByDescending<Exercise> { it.compound }.thenBy { it.id })
-        if (pool.isEmpty()) return emptyList()
-        val rotated = pool.drop(seed % pool.size) + pool.take(seed % pool.size)
+        fun rotated(pool: List<Exercise>): List<Exercise> =
+            if (pool.isEmpty()) pool
+            else pool.drop(seed % pool.size) + pool.take(seed % pool.size)
+
+        val pool = rotated(
+            catalog.filter { it.category in cats && usable(it, p) }
+                .sortedWith(compareByDescending<Exercise> { it.compound }.thenBy { it.id }),
+        )
         // Prefer one per category first for balance, then fill.
         val chosen = mutableListOf<Exercise>()
-        for (c in cats) rotated.firstOrNull { it.category == c && it !in chosen }
+        for (c in cats) pool.firstOrNull { it.category == c && it !in chosen }
             ?.let { chosen += it }
-        for (e in rotated) {
+        for (e in pool) {
             if (chosen.size >= count) break
             if (e !in chosen) chosen += e
+        }
+        if (chosen.size < count) {
+            val fallbackPool = catalog.filter { it.category !in cats && usable(it, p) }
+            // One per fallback category first, rotating within each
+            // category by seed so repeated days (push A/B, pull A/B
+            // at home) do not come out as near-copies.
+            for ((ci, c) in fallbackCats.withIndex()) {
+                if (chosen.size >= count) break
+                val inCat = fallbackPool.filter { it.category == c && it !in chosen }
+                    .sortedWith(compareByDescending<Exercise> { it.compound }.thenBy { it.id })
+                if (inCat.isNotEmpty()) chosen += inCat[(seed + ci) % inCat.size]
+            }
+            val rest = rotated(
+                fallbackPool.sortedWith(
+                    compareByDescending<Exercise> { it.compound }
+                        .thenBy { fallbackCats.indexOf(it.category) }
+                        .thenBy { it.id },
+                ),
+            )
+            for (e in rest) {
+                if (chosen.size >= count) break
+                if (e !in chosen) chosen += e
+            }
         }
         return chosen.take(count).map { e ->
             val s = scheme(p.goal, e.compound, p.experience)
@@ -75,11 +117,26 @@ object PlanGenerator {
         else -> 8
     }
 
-    private val warmup = listOf(
-        "۵ دقیقه راه رفتن سریع یا دوچرخه سبک",
-        "چرخش لگن و شانه، هر کدام ۱۰ بار",
-        "۱۰ اسکوات وزن بدن و ۸ شنا شیب‌دار",
-    )
+    /** Warmup text follows the equipment the user actually has:
+     * HOME_NONE never mentions a bike, bench or wall. */
+    private fun warmup(p: Profile): List<String> = when (p.equipment) {
+        Equipment.GYM -> listOf(
+            "۵ دقیقه راه رفتن سریع یا دوچرخه سبک",
+            "چرخش لگن و شانه، هر کدام ۱۰ بار",
+            "۱۰ اسکوات وزن بدن و ۸ شنا شیب‌دار",
+        )
+        Equipment.DUMBBELL, Equipment.BODYWEIGHT -> listOf(
+            "۳ دقیقه راه رفتن سریع درجا و بالا آوردن زانو",
+            "چرخش لگن و شانه، هر کدام ۱۰ بار",
+            "۱۰ اسکوات وزن بدن و ۸ شنا شیب‌دار",
+        )
+        Equipment.HOME_NONE -> listOf(
+            "۳ دقیقه راه رفتن درجا و بالا آوردن زانو",
+            "چرخش لگن و شانه، هر کدام ۱۰ بار",
+            "۱۰ اسکوات وزن بدن و ۶ تا ۸ شنا با دامنه راحت",
+        )
+    }
+
     private val cooldown = listOf(
         "کشش سینه و پشت ران، هر کدام ۳۰ ثانیه",
         "حالت کودک و کشش گربه، ۱ دقیقه",
@@ -87,8 +144,22 @@ object PlanGenerator {
     )
 
     private fun finisher(p: Profile): String? = when (p.goal) {
-        Goal.FAT_LOSS -> "فینیشر: ۸ دقیقه اینتروال (۳۰ ثانیه سریع، ۳۰ ثانیه آرام) با طناب یا دوچرخه"
-        Goal.ENDURANCE -> "فینیشر: ۱۰ دقیقه هوازی با ریتم ثابت (تردمیل، دوچرخه یا روئینگ)"
+        Goal.FAT_LOSS -> when (p.equipment) {
+            Equipment.GYM ->
+                "فینیشر: ۸ دقیقه اینتروال (۳۰ ثانیه سریع، ۳۰ ثانیه آرام) با طناب یا دوچرخه"
+            Equipment.DUMBBELL, Equipment.BODYWEIGHT ->
+                "فینیشر: ۸ دقیقه اینتروال (۳۰ ثانیه سریع، ۳۰ ثانیه آرام) با طناب یا کوهنوردی درجا"
+            Equipment.HOME_NONE ->
+                "فینیشر: ۸ دقیقه اینتروال درجا (۳۰ ثانیه کوهنوردی یا اسکوات سریع، ۳۰ ثانیه آرام)"
+        }
+        Goal.ENDURANCE -> when (p.equipment) {
+            Equipment.GYM ->
+                "فینیشر: ۱۰ دقیقه هوازی با ریتم ثابت (تردمیل، دوچرخه یا روئینگ)"
+            Equipment.DUMBBELL, Equipment.BODYWEIGHT ->
+                "فینیشر: ۱۰ دقیقه هوازی با ریتم ثابت (راه رفتن سریع درجا، طناب آرام یا کوهنوردی سبک)"
+            Equipment.HOME_NONE ->
+                "فینیشر: ۱۰ دقیقه حرکت پیوسته درجا (راه رفتن سریع درجا، کوهنوردی آرام و اسکوات سبک به نوبت)"
+        }
         else -> null
     }
 
@@ -97,14 +168,18 @@ object PlanGenerator {
         focus: String,
         items: List<PlannedExercise>,
         p: Profile,
-    ): WorkoutDay = WorkoutDay(title, focus, items, warmup, cooldown, finisher(p))
+    ): WorkoutDay = WorkoutDay(title, focus, items, warmup(p), cooldown, finisher(p))
 
     private fun mobilityDay(catalog: List<Exercise>, p: Profile, seed: Int): WorkoutDay {
         val items = pick(catalog, p, listOf(Category.MOBILITY, Category.CORE), 6, seed)
             .map { it.copy(sets = 2, reps = "۳۰ تا ۴۵ ثانیه", restSec = 20) }
         return WorkoutDay(
             "تحرک و کشش", "انعطاف، تعادل و ریکاوری", items,
-            listOf("۳ دقیقه راه رفتن آرام"), cooldown, null,
+            listOf(
+                if (p.equipment == Equipment.HOME_NONE) "۳ دقیقه راه رفتن آرام درجا"
+                else "۳ دقیقه راه رفتن آرام",
+            ),
+            cooldown, null,
         )
     }
 
@@ -155,7 +230,7 @@ object PlanGenerator {
         val count = p.daysPerWeek.coerceIn(2, 6)
         for (i in 0 until count) {
             val (title, focus, cats) = splits[i % splits.size]
-            days += day(title, focus, pick(catalog, p, cats, n, seed = i * 2), p)
+            days += day(title, focus, pick(catalog, p, cats, n, seed = i * 3), p)
         }
         return withRestDays(days, count)
     }

@@ -46,14 +46,98 @@ class PlanAndMetricsTest {
     }
 
     @Test
-    fun bodyweightPlanUsesOnlyBodyweight() {
+    fun bodyweightPlanUsesFloorAndBodyOnly() {
+        for (days in 2..6) {
+            val plan = PlanGenerator.generate(
+                ExerciseCatalog.all,
+                Profile(equipment = Equipment.BODYWEIGHT, daysPerWeek = days),
+            )
+            plan.workoutDays().flatMap { it.items }.forEach {
+                assertTrue(
+                    it.exercise.equip == EquipNeed.FLOOR ||
+                        it.exercise.equip == EquipNeed.BODY,
+                )
+            }
+        }
+    }
+
+    @Test
+    fun homeNonePlanIsFloorOnlyForEveryCombo() {
+        // Every goal x days x experience: full week, right number of
+        // workout days, none empty, every exercise truly no-equipment,
+        // and no warmup/finisher text naming gear the user lacks.
+        val banned = listOf("دوچرخه", "تردمیل", "طناب", "روئینگ", "نیمکت", "صندلی", "میله", "دیوار")
+        for (goal in Goal.entries) for (days in 2..6) for (exp in Experience.entries) {
+            val plan = PlanGenerator.generate(
+                ExerciseCatalog.all,
+                Profile(
+                    goal = goal, daysPerWeek = days, experience = exp,
+                    equipment = Equipment.HOME_NONE,
+                ),
+            )
+            assertEquals(7, plan.days.size)
+            assertEquals(days, plan.workoutDays().size)
+            plan.workoutDays().forEach { day ->
+                assertTrue("empty day: $goal/$days/$exp", day.items.isNotEmpty())
+                // 60-minute sessions ask for 6 (mobility light day: 5);
+                // fallback fill must keep days reasonably full.
+                assertTrue("thin day: $goal/$days/$exp", day.items.size >= 5)
+                assertEquals(day.items.size, day.items.map { it.exercise.id }.toSet().size)
+                day.items.forEach {
+                    assertEquals(EquipNeed.FLOOR, it.exercise.equip)
+                }
+                val texts = day.warmup + day.cooldown + listOfNotNull(day.finisher)
+                texts.forEach { t -> banned.forEach { b -> assertTrue("$b in: $t", b !in t) } }
+            }
+        }
+    }
+
+    @Test
+    fun homeNoneShortFatLossWeekIsFull() {
+        // Owner-like profile: fat loss, 6 days, 30 minutes, no gear.
         val plan = PlanGenerator.generate(
             ExerciseCatalog.all,
-            Profile(equipment = Equipment.BODYWEIGHT, daysPerWeek = 4),
+            Profile(
+                goal = Goal.FAT_LOSS, daysPerWeek = 6, sessionMinutes = 30,
+                equipment = Equipment.HOME_NONE, limitations = "آسیب کمر",
+            ),
         )
-        plan.workoutDays().flatMap { it.items }.forEach {
-            assertEquals(EquipNeed.BODY, it.exercise.equip)
+        assertEquals(6, plan.workoutDays().size)
+        plan.workoutDays().forEach { day ->
+            assertEquals(4, day.items.size)
+            day.items.forEach { assertEquals(EquipNeed.FLOOR, it.exercise.equip) }
+            assertTrue(day.finisher != null && day.finisher?.contains("طناب") == false)
         }
+    }
+
+    @Test
+    fun floorCatalogIsExactlyTheNoEquipmentSet() {
+        val floorIds = ExerciseCatalog.all
+            .filter { it.equip == EquipNeed.FLOOR }.map { it.id }.toSet()
+        assertEquals(
+            setOf(
+                "Pushups", "Bodyweight_Squat", "Bodyweight_Walking_Lunge",
+                "Plank", "Crunches", "Russian_Twist", "Mountain_Climbers",
+                "Dead_Bug", "Side_Bridge", "Butt_Lift_Bridge",
+                "Single_Leg_Glute_Bridge", "Glute_Kickback", "Spider_Crawl",
+                "Cat_Stretch", "Childs_Pose", "Worlds_Greatest_Stretch",
+                "Standing_Hip_Circles", "All_Fours_Quad_Stretch",
+                "Dynamic_Chest_Stretch",
+            ),
+            floorIds,
+        )
+        // Bar/chair/bench/wall/rope work stays BODY, never FLOOR.
+        val bodyIds = ExerciseCatalog.all
+            .filter { it.equip == EquipNeed.BODY }.map { it.id }.toSet()
+        assertEquals(
+            setOf(
+                "Pullups", "Chin-Up", "Inverted_Row", "Dips_-_Chest_Version",
+                "Incline_Push-Up", "Decline_Push-Up", "Bench_Dips",
+                "Hanging_Leg_Raise", "Rope_Jumping",
+                "Calf_Stretch_Hands_Against_Wall", "Chair_Lower_Back_Stretch",
+            ),
+            bodyIds,
+        )
     }
 
     @Test

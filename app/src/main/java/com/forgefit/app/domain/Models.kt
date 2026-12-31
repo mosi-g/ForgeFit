@@ -22,13 +22,23 @@ enum class Goal(val fa: String, val desc: String) {
     MOBILITY("انعطاف و تحرک", "کشش، تعادل و مفصل سالم"),
 }
 
-enum class Equipment(val fa: String) {
-    GYM("باشگاه کامل"), DUMBBELL("دمبل در خانه"), BODYWEIGHT("وزن بدن / خانه")
+enum class Equipment(val fa: String, val desc: String) {
+    GYM("باشگاه کامل", "همه دستگاه‌ها و وزنه‌ها"),
+    DUMBBELL("دمبل در خانه", "فقط یک جفت دمبل"),
+    BODYWEIGHT("وزن بدن (میله/صندلی)", "میله، صندلی یا نیمکت داری"),
+    HOME_NONE("خانه بدون امکانات", "فقط خودت و زمین؛ هیچ وسیله‌ای لازم نیست"),
 }
 
-/** Equipment an exercise needs. GYM exercises need a gym; DUMBBELL ones
- * work with dumbbells or a gym; BODY ones work anywhere. */
-enum class EquipNeed { GYM, DUMBBELL, BODY }
+/** Equipment an exercise honestly needs.
+ * FLOOR: truly nothing but the floor (no bar, chair, bench, wall
+ * or rope). BODY: bodyweight but needs a bar/chair/bench/wall/rope.
+ * DUMBBELL: dumbbells (or a gym). GYM: gym machines/barbell. */
+enum class EquipNeed(val fa: String) {
+    FLOOR("بدون امکانات"),
+    BODY("میله/صندلی"),
+    DUMBBELL("دمبل"),
+    GYM("باشگاه"),
+}
 
 enum class Category(val fa: String) {
     CHEST("سینه"), BACK("پشت"), LEGS("پا"), SHOULDERS("سرشانه"),

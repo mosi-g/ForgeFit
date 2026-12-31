@@ -112,7 +112,7 @@ fun SessionScreen(
         if (finished) {
             Card(
                 Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(26.dp),
+                shape = RoundedCornerShape(30.dp),
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.primaryContainer,
                 ),
@@ -135,7 +135,7 @@ fun SessionScreen(
         if (restLeft > 0) {
             Card(
                 Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(26.dp),
+                shape = RoundedCornerShape(30.dp),
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.primaryContainer,
                 ),
@@ -181,7 +181,7 @@ fun SessionScreen(
                 "حرکت ${faNum(index + 1)} از ${faNum(day.items.size)}",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            AnimatedExerciseImage(item.exercise, Modifier.fillMaxWidth().height(300.dp))
+            AnimatedExerciseImage(item.exercise, Modifier.fillMaxWidth().height(310.dp))
             Text(item.exercise.nameFa, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
             Text(
                 "${faNum(item.sets)} ست × ${item.reps} تکرار • استراحت ${faNum(item.restSec)} ثانیه",
@@ -212,7 +212,8 @@ fun SessionScreen(
                             restTotal = item.restSec
                         }
                     },
-                    shape = RoundedCornerShape(18.dp),
+                    shape = RoundedCornerShape(20.dp),
+                    elevation = CardDefaults.cardElevation(defaultElevation = if (isChecked) 3.dp else 1.dp),
                     colors = CardDefaults.cardColors(
                         containerColor = if (isChecked)
                             MaterialTheme.colorScheme.primaryContainer
